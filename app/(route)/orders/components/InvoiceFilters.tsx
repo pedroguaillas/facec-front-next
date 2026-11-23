@@ -8,7 +8,7 @@ const InvoiceFilters = () => {
     const filterLabel = sriFilterLabel(stateFilter, dateFrom);
 
     return (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-0">
             <div>
                 {filterLabel && (
                     <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-1 py-1 text-sm text-ink-2">

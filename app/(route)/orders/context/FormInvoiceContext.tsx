@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useState, useContext, useEffect, useMemo, ReactNode, SetStateAction, Dispatch } from "react";
-import { AditionalInformation, OrderCreateProps, PayMethod, ProductOutput, VoucherType } from "@/types/order";
+import { AditionalInformation, OrderCreateProps, OrderPayment, OrderPaymentLine, OrderRetention, PayMethod, ProductOutput, VoucherType } from "@/types/order";
 import { getCreateInvoice, getInvoice } from "../services/invoiceServices";
 import { initialProductItem } from "@/constants/initialValues";
 import { calculateInvoiceTotals, calculateLineTotal, findHoliday, hasIceApplied, withHolidayIva } from "@/helpers/invoiceTotalsHelper";
@@ -32,6 +32,17 @@ interface InvoicesContextType {
   aditionalInformation: AditionalInformation[];
   errorAditionalInformation: Record<string, Partial<Record<keyof AditionalInformation, string>>>;
   formErrors: Partial<Record<keyof OrderCreateProps, string>>;
+  // Varias formas de pago (solo al crear). Vacío = una sola forma de pago con los campos de la venta
+  payments: OrderPaymentLine[];
+  errorPayments: Record<string, Partial<Record<keyof OrderPaymentLine, string>>>;
+  // Formas de pago ya registradas (al editar, solo lectura)
+  orderPayments: OrderPayment[];
+  // Monto de la forma de pago única: null = sigue al total. Menor al total habilita agregar otra forma de pago
+  singleAmount: string | null;
+  setSingleAmount: Dispatch<SetStateAction<string | null>>;
+  // Retención del cliente sobre la factura (al editar); null si no hay
+  retention: OrderRetention | null;
+  setRetention: Dispatch<SetStateAction<OrderRetention | null>>;
   isActiveIce: boolean;
   setInvoice: Dispatch<SetStateAction<OrderCreateProps>>; // Exposed for manual fetch
   setSelectPoint: Dispatch<SetStateAction<EmisionPoint | null>>;
@@ -44,6 +55,8 @@ interface InvoicesContextType {
   setErrorAditionalInformation: Dispatch<SetStateAction<Record<string, Partial<Record<keyof AditionalInformation, string>>>>>;
   setFormErrors: Dispatch<SetStateAction<Partial<Record<keyof OrderCreateProps, string>>>>;
   setIsActiveIce: Dispatch<SetStateAction<boolean>>;
+  setPayments: Dispatch<SetStateAction<OrderPaymentLine[]>>;
+  setErrorPayments: Dispatch<SetStateAction<Record<string, Partial<Record<keyof OrderPaymentLine, string>>>>>;
 }
 
 const FormInvoiceContext = createContext<InvoicesContextType | undefined>(undefined);
@@ -97,6 +110,11 @@ export const FormInvoiceProvider = ({ children, recurring = false }: Props) => {
   const [repayments, setRepayments] = useState<Repayment[]>([]);
   const [errorRepayments, setErrorRepayments] = useState<Record<string, Partial<Record<keyof Repayment, string>>>>({});
   const [isActiveIce, setIsActiveIce] = useState(false);
+  const [payments, setPayments] = useState<OrderPaymentLine[]>([]);
+  const [errorPayments, setErrorPayments] = useState<Record<string, Partial<Record<keyof OrderPaymentLine, string>>>>({});
+  const [orderPayments, setOrderPayments] = useState<OrderPayment[]>([]);
+  const [singleAmount, setSingleAmount] = useState<string | null>(null);
+  const [retention, setRetention] = useState<OrderRetention | null>(null);
   const { status } = useSession();
   const axiosAuth = useAxiosAuth(); // ✅ Llamar el hook aquí, dentro del componente
   const params = useParams();
@@ -130,6 +148,8 @@ export const FormInvoiceProvider = ({ children, recurring = false }: Props) => {
           // Unidad vendida (parent_product_id): sus características son la foto guardada en la línea
           const items = order_items.map((item: ProductOutput) => ({ ...item, id: item.id + '', total_iva: calculateLineTotal(item), characteristics: item.details ?? [] }));
           setProductOutputs(items);
+          setOrderPayments(data.order_payments ?? order.order_payments ?? []);
+          setRetention(data.retention?.serie ? data.retention : null);
           setIsActiveIce(order_items.some((item: ProductOutput) => hasIceApplied(item.ice)));
           // El header de la venta puede venir desincronizado de los items (ediciones previas
           // incompletas); se recalculan los totales al cargar para reflejar los items reales.
@@ -173,8 +193,8 @@ export const FormInvoiceProvider = ({ children, recurring = false }: Props) => {
 
   return (
     <FormInvoiceContext.Provider value={{
-      invoice, selectPoint, selectCustom, payMethods, points, voucherTypes, activeHoliday, applyHolidayIva, repayment, repayments, errorRepayments, productOutputs, errorProductOutputs, aditionalInformation, errorAditionalInformation, formErrors, isActiveIce,
-      setInvoice, setSelectPoint, setSelectCustom, setProductOutputs, setRepayments, setErrorRepayments, setErrorProductOutputs, setAditionalInformation, setErrorAditionalInformation, setFormErrors, setIsActiveIce
+      invoice, selectPoint, selectCustom, payMethods, points, voucherTypes, activeHoliday, applyHolidayIva, repayment, repayments, errorRepayments, productOutputs, errorProductOutputs, aditionalInformation, errorAditionalInformation, formErrors, isActiveIce, payments, errorPayments, orderPayments, retention, setRetention, singleAmount, setSingleAmount,
+      setInvoice, setSelectPoint, setSelectCustom, setProductOutputs, setRepayments, setErrorRepayments, setErrorProductOutputs, setAditionalInformation, setErrorAditionalInformation, setFormErrors, setIsActiveIce, setPayments, setErrorPayments
     }}>
       {children}
     </FormInvoiceContext.Provider>

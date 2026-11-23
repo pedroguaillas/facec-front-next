@@ -12,6 +12,10 @@ interface OrderProps {
         total: number;
         payment_type: PaymentType;
         paid: number | string;
+        // Valor retenido por el cliente (abona la factura); ausente si no hay retención
+        retained?: number | string | null;
+        // total − paid − retained, calculado por el backend (mismo saldo que valida los abonos)
+        pending?: number | string | null;
         xml: string | null;
         // Proforma ya convertida: su factura (no anulada); null si aún no se convierte
         converted_invoice?: { id: number; serie: string; state: states } | null;
@@ -67,6 +71,57 @@ interface OrderCreateProps {
     serie_order?: string;
     reason?: string;
     plate?: string;
+    // Varias formas de pago (solo al crear; si no se envía, una sola forma por el total)
+    payments?: OrderPaymentLine[];
+    // Solo lectura al editar: formas de pago registradas
+    order_payments?: OrderPayment[];
+    // Solo lectura al editar
+    state?: states;
+}
+
+// Retención que el cliente emite sobre la factura (se registra después de la venta)
+interface OrderRetentionItem {
+    code: number; // 1 = renta, 2 = IVA
+    tax_code: string;
+    base: number | string;
+    porcentage: number | string;
+    value: number | string;
+}
+
+interface OrderRetention {
+    serie: string | null;
+    date: string;
+    authorization: string;
+    iva: number | string;
+    renta: number | string;
+    total: number | string;
+    // total − cobrado − retención
+    pending: number | string;
+    items: OrderRetentionItem[];
+}
+
+// Línea de forma de pago en el formulario (pay_method = código SRI Tabla 24)
+interface OrderPaymentLine {
+    id: string;
+    pay_method: number;
+    payment_type: 'CONTADO' | 'CREDITO';
+    amount: string | number;
+    source_type?: MovementSourceType;
+    source_id?: number;
+    receipt?: File | null;
+    receipt_id?: number;
+    receipt_number?: string;
+}
+
+// Forma de pago registrada (GET orders/{id})
+interface OrderPayment {
+    id: number;
+    pay_method: number;
+    payment_type: 'CONTADO' | 'CREDITO';
+    amount: number | string;
+    movement_id: number | null;
+    source_type: MovementSourceType | null;
+    source_id: number | null;
 }
 
 interface PayMethod {

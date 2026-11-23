@@ -2,11 +2,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth"; // Tu archivo de config de auth
 import getAxiosAuthServer from "@/lib/axios/getAxiosAuthServer";
 import { BalanceChart } from "./components/BalanceChart";
-import { RecentOrdersTable } from "./components/RecentOrdersTable";
 import { MonthSummary } from "./components/MonthSummary";
 import { RecordsPanel } from "./components/RecordsPanel";
 import { SriStrip } from "./components/SriStrip";
 import { OverdueCard } from "./components/OverdueCard";
+import { QuickActions } from "./components/QuickActions";
 import { FinancieroUpsellCard } from "./components/FinancieroUpsellCard";
 import { BusinessHealthSection } from "./components/health/BusinessHealthSection";
 import { redirect } from "next/navigation";
@@ -14,6 +14,9 @@ import { Notice } from "@/components";
 import Link from "next/link";
 import { BusinessHealth, DashboardResponse } from "@/types";
 import { getCustomersOverdue, getProvidersOverdue } from "@/services/overdueServices";
+
+// Entrada escalonada en orden de lectura (ver --animate-dash-in en globals.css)
+const stagger = (ms: number) => ({ "--stagger": `${ms}ms` }) as React.CSSProperties;
 
 const InvoicesPage = async () => {
   const session = await getServerSession(authOptions);
@@ -110,8 +113,10 @@ const InvoicesPage = async () => {
       {/* Estado de los comprobantes en el SRI: lo primero que hay que atender */}
       {data.sri && <SriStrip sri={data.sri} />}
 
+      <QuickActions canUseFinance={canUseFinance} />
+
       {/* Mes en curso + cartera (en Facturador, la invitación al plan Financiero va primero) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 animate-dash-in" style={stagger(120)}>
         {isFacturador && cartera}
         <div className="lg:col-span-2 grid">
           <MonthSummary income={data.income} expenses={data.expenses} />
@@ -119,16 +124,18 @@ const InvoicesPage = async () => {
         {!isFacturador && cartera}
       </div>
 
-      {health && <BusinessHealthSection health={health} />}
+      {health && (
+        <div className="animate-dash-in" style={stagger(200)}>
+          <BusinessHealthSection health={health} />
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 animate-dash-in" style={stagger(280)}>
         <div className="lg:col-span-2">
           <BalanceChart income={data.income} expenses={data.expenses} />
         </div>
         <RecordsPanel counts={data.counts} newThisMonth={data.newThisMonth} />
       </div>
-
-      <RecentOrdersTable orders={data.recentOrders} />
 
     </div>
   );

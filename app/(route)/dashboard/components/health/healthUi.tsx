@@ -42,6 +42,38 @@ export const HealthCard = ({ title, status, statusLabel, children, tip }: CardPr
     </section>
 );
 
+const ringStroke: Record<Health, string> = {
+    ok: 'stroke-sri-ok',
+    warn: 'stroke-sri-wait',
+    bad: 'stroke-sri-fail',
+    info: 'stroke-brand-ink',
+};
+
+// Anillo de avance: se entiende de un vistazo sin leer cifras (0–100)
+export const HealthRing = ({ value, status, label }: { value: number; status: Health; label: string }) => {
+    const pct = Math.max(0, Math.min(100, value));
+    const radius = 26;
+    const circumference = 2 * Math.PI * radius;
+    return (
+        <div className="relative size-16 shrink-0" role="img" aria-label={label}>
+            <svg viewBox="0 0 64 64" className="size-full -rotate-90">
+                <circle cx="32" cy="32" r={radius} fill="none" strokeWidth="6" className="stroke-line-strong" />
+                <circle
+                    cx="32" cy="32" r={radius} fill="none" strokeWidth="6" strokeLinecap="round"
+                    className={`${ringStroke[status]} animate-ring-fill`}
+                    strokeDasharray={circumference}
+                    strokeDashoffset={circumference * (1 - pct / 100)}
+                    // Se llena desde vacío hasta su valor al cargar
+                    style={{ '--ring-from': circumference } as React.CSSProperties}
+                />
+            </svg>
+            <span className={`absolute inset-0 grid place-items-center font-mono text-sm font-semibold tabular-nums ${healthStyles[status].text}`}>
+                {Math.round(pct)}%
+            </span>
+        </div>
+    );
+};
+
 // Fila etiqueta / monto para los desgloses
 export const AmountRow = ({ label, value, sign, strong }: { label: string; value: number; sign?: '+' | '−'; strong?: boolean }) => (
     <div className="flex justify-between gap-4">

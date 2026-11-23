@@ -12,6 +12,7 @@ import { LaravelErrorResponse } from "@/types";
 import { useToast } from "@/context/ToastContext";
 import { ORDER_SERIE_PREFIX } from "@/constants";
 import { RegisterPaymentModal } from "../shared/RegisterPaymentModal";
+import { orderPending } from "../helpers/orderPending";
 import { usePlan } from "@/lib/hooks/usePlan";
 import { useRouter } from "next/navigation";
 
@@ -133,7 +134,9 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
 
         // Al final: Registrar pago, Hacer recurrente y Descargar Xml (último)
         // Abonos sobre cartera existente: permitidos con cualquier plan (incluso vencido)
-        if (order.atts.payment_type === "CREDITO" && Number(order.atts.paid) < order.atts.total) {
+        // Pendiente = total − cobrado − retención
+        // Con saldo por cobrar (crédito, o anticipo que no alcanzó); la anulada no se cobra
+        if (order.atts.state !== "ANULADO" && orderPending(order) > 0) {
             options.push({ label: "Registrar pago", onClick: async () => setIsPaymentModalOpen(true) });
         }
 

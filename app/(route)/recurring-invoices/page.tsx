@@ -77,7 +77,7 @@ const RecurringInvoicesPage = () => {
             />
 
             <div className="md:mx-8 py-4 mt-4 flex flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 px-4 md:px-0">
                     <label className="relative flex-1 min-w-56 max-w-sm">
                         <span className="sr-only">Buscar</span>
                         <FaMagnifyingGlass aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-ink-4" />

@@ -1,9 +1,11 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Title } from "@/components";
+import { FaArrowsRotate, FaSpinner } from "react-icons/fa6";
+import { Notice, Title } from "@/components";
+import { AdminDashboardSkeleton } from "./components/AdminDashboardSkeleton";
 import useAxiosAuth from "@/lib/hooks/useAxiosAuth";
 import { formatDate } from "@/helpers/dateHelper";
 import { AdminDashboard, CompanyActivityStatus, PlanCode } from "@/types";
@@ -49,30 +51,90 @@ const planName = (plan: string) => planLabels[plan as PlanCode] ?? plan;
 
 const daysLeftLabel = (days: number) => days <= 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`;
 
+// Último resumen visto: al volver se muestra al instante mientras llega el nuevo (el endpoint recorre todo el sistema)
+const CACHE_KEY = 'admin-dashboard';
+const readCache = (): AdminDashboard | null => {
+    try {
+        const raw = sessionStorage.getItem(CACHE_KEY);
+        return raw ? JSON.parse(raw) as AdminDashboard : null;
+    } catch {
+        return null;
+    }
+};
+const writeCache = (data: AdminDashboard) => {
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* sin almacenamiento: solo no se recuerda */ }
+};
+
+const timeLabel = (date: string) => new Date(date).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+
+// Entrada escalonada en orden de lectura (ver --animate-dash-in en globals.css)
+const stagger = (ms: number) => ({ '--stagger': `${ms}ms` }) as CSSProperties;
+
 const PageAdminDashboard = () => {
     const axiosAuth = useAxiosAuth();
     const { status } = useSession();
     const [data, setData] = useState<AdminDashboard | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    const load = useCallback(async (fresh = false) => {
+        setLoading(true);
+        setError(null);
+        const { data, error } = await getAdminDashboard(axiosAuth, fresh);
+        if (data) {
+            setData(data);
+            writeCache(data);
+        } else {
+            setError(error ?? 'No se pudo cargar el resumen');
+        }
+        setLoading(false);
+    }, [axiosAuth]);
+
+    // Primero lo guardado (instantáneo), luego lo actualizado
+    useEffect(() => {
+        setData(prev => prev ?? readCache());
+    }, []);
 
     useEffect(() => {
-        if (status !== 'authenticated') return;
-        getAdminDashboard(axiosAuth).then(({ data, error }) => {
-            if (data) setData(data);
-            else setError(error ?? 'No se pudo cargar el resumen');
-        });
-    }, [axiosAuth, status]);
+        if (status === 'authenticated') load();
+    }, [status, load]);
 
     return (
         <div className="dark:text-gray-300">
-            <Title
-                title="Inicio"
-                subTitle={data ? `Resumen de todo el sistema · actualizado ${new Date(data.generated_at).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })}` : 'Resumen de todo el sistema'}
-            />
+            <Title title="Inicio" subTitle="Resumen de todo el sistema" />
             <div className="md:mx-8 py-4 flex flex-col gap-4">
-                {error && <p className="text-sm text-red-500">{error}</p>}
-                {!data && !error && <p className="py-8 text-center text-sm text-ink-3">Cargando resumen…</p>}
-                {data && <DashboardContent data={data} />}
+                {/* Estado de los datos: cuándo se generaron y si se están actualizando */}
+                <div className="flex items-center justify-between gap-3 px-4 md:px-0 text-xs text-ink-3" aria-live="polite">
+                    <span className="inline-flex items-center gap-2">
+                        {loading && <FaSpinner className="motion-safe:animate-spin" aria-hidden="true" />}
+                        {loading
+                            ? (data ? `Actualizando… (mostrando datos de las ${timeLabel(data.generated_at)})` : 'Cargando resumen…')
+                            : data ? `Actualizado a las ${timeLabel(data.generated_at)}` : ''}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => load(true)}
+                        disabled={loading}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-2.5 py-1.5 font-medium text-ink-2 transition-colors hover:bg-surface-hover hover:text-ink-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                        <FaArrowsRotate className={loading ? 'motion-safe:animate-spin' : ''} aria-hidden="true" /> Actualizar
+                    </button>
+                </div>
+
+                {error && (
+                    <Notice
+                        tone="danger"
+                        title={data ? 'No se pudo actualizar el resumen' : 'No se pudo cargar el resumen'}
+                        action={
+                            <button type="button" onClick={() => load(true)} className="inline-flex items-center rounded-lg px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primaryhover transition-colors cursor-pointer">
+                                Reintentar
+                            </button>
+                        }
+                    >
+                        {error}{data && ' Se muestran los últimos datos cargados.'}
+                    </Notice>
+                )}
+                {data ? <DashboardContent data={data} /> : !error && <AdminDashboardSkeleton />}
             </div>
         </div>
     );
@@ -84,7 +146,7 @@ const DashboardContent = ({ data }: { data: AdminDashboard }) => {
 
     return (
         <>
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 animate-dash-in">
                 <Tile label="Autorizados (mes)" value={number(vouchers.month.authorized)} tone="ok" />
                 <Tile label="Sin autorizar (mes)" value={number(vouchers.month.pending)} tone={vouchers.month.pending ? 'wait' : undefined}
                     hint={vouchers.stuck > 0 ? `${number(vouchers.stuck)} atascados +24 h (30 días)` : 'Ninguno atascado'} />
@@ -97,7 +159,7 @@ const DashboardContent = ({ data }: { data: AdminDashboard }) => {
                     hint={`${signatures.expiring.length} vencen en 30 días`} tone={signatures.expired ? 'fail' : undefined} />
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start animate-dash-in" style={stagger(80)}>
                 <VouchersByDayChart data={vouchers.by_day} />
                 <Panel title="Uso de las cuentas" action={<Link href="/admin/companies" className="text-xs text-primary hover:underline">Ver lista</Link>}>
                     <ul className="divide-y divide-line">
@@ -113,7 +175,7 @@ const DashboardContent = ({ data }: { data: AdminDashboard }) => {
                 </Panel>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2 items-start">
+            <div className="grid gap-4 lg:grid-cols-2 items-start animate-dash-in" style={stagger(160)}>
                 <Panel title="Próximos a renovar" empty={subscriptions.renewals.length === 0 && 'Ninguna suscripción vence en los próximos 30 días.'}>
                     <ul className="divide-y divide-line max-h-80 overflow-y-auto">
                         {subscriptions.renewals.map(item => (
@@ -159,7 +221,7 @@ const DashboardContent = ({ data }: { data: AdminDashboard }) => {
                 </Panel>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2 items-start">
+            <div className="grid gap-4 lg:grid-cols-2 items-start animate-dash-in" style={stagger(240)}>
                 <NewCompaniesChart data={companies.by_month} />
                 <Panel title="Suscripciones activas por plan" empty={subscriptions.by_plan.length === 0 && 'Sin suscripciones activas.'}>
                     <ul className="divide-y divide-line">

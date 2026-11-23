@@ -1,4 +1,4 @@
-import { AditionalInformation, GeneralInformation, ListProducts, PaymentSection, Totals } from "../shared";
+import { AditionalInformation, CustomerRetention, GeneralInformation, ListProducts, PaymentSection, Totals } from "../shared";
 import { FormInvoiceProvider } from "../context/FormInvoiceContext";
 import { Title } from "@/components";
 
@@ -20,6 +20,7 @@ const EditOrderPage = () => {
                         <GeneralInformation />
                         <ListProducts />
                         <PaymentSection />
+                        <CustomerRetention />
                         <AditionalInformation />
                     </div>
                     <aside className="w-full sm:max-w-sm sm:ml-auto xl:max-w-none xl:sticky xl:top-20">

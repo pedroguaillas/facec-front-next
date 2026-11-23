@@ -20,6 +20,8 @@ export const RegisterPaymentModal = ({ orderId, onClose, onSaved }: Props) => {
     const axiosAuth = useAxiosAuth();
     const [total, setTotal] = useState<number | null>(null);
     const [paid, setPaid] = useState(0);
+    // Valor retenido por el cliente: también abona la factura en cartera
+    const [retained, setRetained] = useState(0);
     const [isCredit, setIsCredit] = useState(false);
     const [amount, setAmount] = useState('');
     const [sourceType, setSourceType] = useState<MovementSourceType | ''>('');
@@ -36,17 +38,20 @@ export const RegisterPaymentModal = ({ orderId, onClose, onSaved }: Props) => {
             if (data) {
                 const orderTotal = Number(data.order.total);
                 const orderPaid = Number(data.order.paid ?? 0);
+                const orderRetained = data.retention?.serie ? Number(data.retention.total) : 0;
                 setTotal(orderTotal);
                 setPaid(orderPaid);
-                // Por defecto se abona todo lo pendiente; el usuario puede bajarlo
-                setAmount(String(Number(Math.max(0, orderTotal - orderPaid).toFixed(2))));
-                setIsCredit(data.order.payment_type === 'CREDITO');
+                setRetained(orderRetained);
+                // Por defecto se abona todo lo pendiente (total − cobrado − retención); el usuario puede bajarlo
+                setAmount(String(Number(Math.max(0, orderTotal - orderPaid - orderRetained).toFixed(2))));
+                // Crédito, o anticipo que no alcanzó (el resto quedó a crédito)
+                setIsCredit(data.order.payment_type === 'CREDITO' || data.order.payment_type === 'ANTICIPO');
             }
         };
         fetchOrder();
     }, [axiosAuth, orderId]);
 
-    const pending = total !== null ? Number((total - paid).toFixed(2)) : null;
+    const pending = total !== null ? Number(Math.max(0, total - paid - retained).toFixed(2)) : null;
 
     const handleSelectSource = (type: MovementSourceType, id: number) => {
         setSourceType(type);
@@ -58,6 +63,11 @@ export const RegisterPaymentModal = ({ orderId, onClose, onSaved }: Props) => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (pending !== null && Number(amount) > pending + 0.005) {
+            setErrors({ amount: `No puede superar el pendiente ($${pending.toFixed(2)})` });
+            return;
+        }
 
         const parsed = registerPaymentSchema.safeParse({
             amount,
@@ -99,10 +109,15 @@ export const RegisterPaymentModal = ({ orderId, onClose, onSaved }: Props) => {
                 <p className="text-sm opacity-70">Cargando...</p>
             ) : !isCredit ? (
                 <p className="text-sm opacity-70">Este documento no es a crédito, no admite abonos.</p>
+            ) : pending !== null && pending <= 0 ? (
+                <p className="text-sm opacity-70">
+                    La factura ya está saldada{retained > 0 ? ` (cobrado $${paid.toFixed(2)} + retención $${retained.toFixed(2)})` : ''}.
+                </p>
             ) : (
                 <form onSubmit={handleSubmit}>
                     <p className="text-sm opacity-70 my-2">
-                        Total: <strong>{total.toFixed(2)}</strong> · Pagado: <strong>{paid.toFixed(2)}</strong> · Pendiente: <strong>{pending?.toFixed(2)}</strong>
+                        Total: <strong>{total.toFixed(2)}</strong> · Pagado: <strong>{paid.toFixed(2)}</strong>
+                        {retained > 0 && <> · Retención: <strong>{retained.toFixed(2)}</strong></>} · Pendiente: <strong>{pending?.toFixed(2)}</strong>
                     </p>
 
                     <TextInput type="text" inputMode="decimal" label="Monto a abonar" name="amount" value={amount} error={errors.amount} onChange={(e) => setAmount(e.target.value)} required />

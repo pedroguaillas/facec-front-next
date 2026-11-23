@@ -6,6 +6,7 @@ import { useInvoices } from "../context/InvoicesContext";
 import { Dropdown } from "./Dropdown";
 import { useState } from "react";
 import { ORDER_SERIE_PREFIX } from "@/constants";
+import { orderPending } from "../helpers/orderPending";
 
 const InvoicesTable = () => {
     const { invoices } = useInvoices();
@@ -43,9 +44,8 @@ const InvoicesTable = () => {
                     const seriePrefix = order.atts.serie?.trim().split(" ")[0] ?? "";
                     const isElectronic = seriePrefix === ORDER_SERIE_PREFIX.FACTURA || seriePrefix === ORDER_SERIE_PREFIX.NOTA_CREDITO;
                     const hasDetail = ["NO AUTORIZADO", "EN PROCESO", "DEVUELTA"].includes(order.atts?.state);
-                    // Crédito con saldo por cobrar (misma regla que "Registrar pago"); la anulada no se cobra
-                    const pending = order.atts.payment_type === "CREDITO" && order.atts.state !== "ANULADO"
-                        ? Number((order.atts.total - Number(order.atts.paid ?? 0)).toFixed(2)) : 0;
+                    // Saldo por cobrar (misma regla que "Registrar pago"); la anulada no se cobra
+                    const pending = order.atts.state === "ANULADO" ? 0 : orderPending(order);
                     return (
                     <tr key={order.id} className={pending > 0 ? "bg-sri-wait-soft" : undefined}>
                         <td className="text-left whitespace-nowrap tabular-nums text-ink-2">{formatDate(order.atts.date)}</td>

@@ -6,7 +6,7 @@ export const CustomersFilter = () => {
   const { search, setSearch } = useCustomers();
 
   return (
-    <div className="flex justify-end">
+    <div className="flex justify-end px-4 md:px-0">
       <div className="relative">
         <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
           <FaSearch />

@@ -68,8 +68,8 @@ export const BalanceChart = ({ income, expenses }: BalanceChartProps) => {
                                     color: 'var(--ink-1)',
                                 }}
                             />
-                            <Bar dataKey="income" fill={INCOME_COLOR} radius={[3, 3, 0, 0]} />
-                            <Bar dataKey="expenses" fill={EXPENSES_COLOR} radius={[3, 3, 0, 0]} />
+                            <Bar dataKey="income" fill={INCOME_COLOR} radius={[3, 3, 0, 0]} animationDuration={700} animationEasing="ease-out" />
+                            <Bar dataKey="expenses" fill={EXPENSES_COLOR} radius={[3, 3, 0, 0]} animationDuration={700} animationEasing="ease-out" />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>

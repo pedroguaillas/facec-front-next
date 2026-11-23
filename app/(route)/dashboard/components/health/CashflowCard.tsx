@@ -1,5 +1,5 @@
 import { BusinessHealth } from "@/types";
-import { AmountRow, currency, Health, HealthCard, shortDate } from "./healthUi";
+import { AmountRow, currency, Health, HealthCard, HealthRing, shortDate } from "./healthUi";
 
 // Próximos 30 días: con cuánto quedarías si cobras y pagas lo que vence
 export const CashflowCard = ({ cashflow }: { cashflow: BusinessHealth['cashflow'] }) => {
@@ -15,6 +15,8 @@ export const CashflowCard = ({ cashflow }: { cashflow: BusinessHealth['cashflow'
     const maxFlow = Math.max(1, ...weeks.flatMap(week => [week.in, week.out]));
 
     const status: Health = projected < 0 ? 'bad' : shortWeek ? 'warn' : 'ok';
+    // Cobertura: lo que tienes + lo que te deben frente a lo que debes (100% = te alcanza)
+    const coverage = payable > 0 ? ((cash + receivable) / payable) * 100 : 100;
     const statusLabel = { ok: 'Alcanza', warn: 'Atención', bad: 'Falta dinero', info: '' }[status];
 
     const tip = projected < 0
@@ -25,11 +27,17 @@ export const CashflowCard = ({ cashflow }: { cashflow: BusinessHealth['cashflow'
 
     return (
         <HealthCard title="Próximos 30 días" status={status} statusLabel={statusLabel} tip={tip}>
-            <div>
-                <p className="text-sm text-ink-3">Quedarías con</p>
-                <p className={`font-mono text-3xl font-semibold tracking-tight tabular-nums ${projected < 0 ? 'text-sri-fail' : 'text-ink-1'}`}>
-                    {currency(projected)}
-                </p>
+            <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                    <p className="text-sm text-ink-3">Quedarías con</p>
+                    <p className={`font-mono text-3xl font-semibold tracking-tight tabular-nums ${projected < 0 ? 'text-sri-fail' : 'text-ink-1'}`}>
+                        {currency(projected)}
+                    </p>
+                    <p className="text-xs text-ink-3 mt-0.5">
+                        {payable > 0 ? `Cubres el ${Math.round(Math.min(coverage, 999))}% de lo que debes` : 'Sin pagos pendientes'}
+                    </p>
+                </div>
+                <HealthRing value={coverage} status={status} label={`Cobertura de pagos: ${Math.round(coverage)}%`} />
             </div>
 
             <dl className="space-y-1 text-sm">

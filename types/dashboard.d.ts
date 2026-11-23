@@ -4,16 +4,6 @@ export interface DashboardChartItem {
     period: string;
 }
 
-export interface DashboardRecentOrder {
-    id: number;
-    serie: string;
-    voucher_type: number;
-    date: string;
-    total: number;
-    state: string;
-    customer: { name: string };
-}
-
 interface SriCounts {
     pending: number;
     rejected: number;
@@ -51,6 +41,5 @@ export interface DashboardResponse {
         customers: number;
         providers: number;
     };
-    recentOrders: DashboardRecentOrder[];
     sri?: DashboardSri;
 }

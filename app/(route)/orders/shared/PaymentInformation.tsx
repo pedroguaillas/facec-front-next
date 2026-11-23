@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { PaymentReceiptInput, SelectOption, SelectPaymentSource, TextInput } from "@/components";
 import { useFormInvoice } from "../context/FormInvoiceContext";
@@ -11,7 +11,8 @@ import useAxiosAuth from "@/lib/hooks/useAxiosAuth";
 import { usePlan } from "@/lib/hooks/usePlan";
 import { MovementSourceType, PaymentType } from "@/types";
 
-export const PaymentInformation = () => {
+// `children`: se muestra tras condición y caja/banco (antes del comprobante), ej. el monto
+export const PaymentInformation = ({ children }: { children?: ReactNode }) => {
 
     const axiosAuth = useAxiosAuth();
     // Al editar ya no se crea el movimiento: el comprobante va solo al crear
@@ -107,6 +108,8 @@ export const PaymentInformation = () => {
                     onChange={handleSelectSource}
                 />
             )}
+
+            {children}
 
             {invoice.payment_type === 'CONTADO' && invoice.source_type === 'bank_account' && !params?.id && (
                 <div className="col-span-full">

@@ -1,11 +1,11 @@
 import { handleApiRequest } from "@/helpers/apiHandler";
-import { AccountLedgerEntry, AditionalInformation, Customer, EmisionPoint, Holiday, OrderCreateProps, PayMethod, ProductOutput, VoucherType } from "@/types";
+import { AccountLedgerEntry, AditionalInformation, Customer, EmisionPoint, Holiday, OrderCreateProps, OrderPayment, OrderRetention, PayMethod, ProductOutput, VoucherType } from "@/types";
 import { AxiosInstance } from "axios";
 
 // holidays: feriados desde hace 1 mes en adelante (vacío si la empresa no tiene base8)
 type ResInvoice = { points: EmisionPoint[], methodOfPayments: PayMethod[], voucherTypes: VoucherType[], holidays?: Holiday[] }
 interface ResCreateInvoice extends ResInvoice { pay_method: number, repayment: boolean };
-interface ResUpdateInvoice extends ResInvoice { customers: Customer[], order: OrderCreateProps, order_aditionals: AditionalInformation[], order_items: ProductOutput[] };
+interface ResUpdateInvoice extends ResInvoice { customers: Customer[], order: OrderCreateProps, order_aditionals: AditionalInformation[], order_items: ProductOutput[], order_payments?: OrderPayment[], retention?: OrderRetention | null };
 
 export const getCreateInvoice = async (
     axiosAuth: AxiosInstance

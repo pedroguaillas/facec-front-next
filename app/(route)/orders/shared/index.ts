@@ -1,5 +1,6 @@
 export * from './AditionalInformation';
 export * from './ButtonSubmit';
+export * from './CustomerRetention';
 export * from './GeneralInformation';
 export * from './ImportItems';
 export * from './ItemAditionalInformation';

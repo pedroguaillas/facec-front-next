@@ -39,9 +39,18 @@
   --sri-wait-soft: rgba(180, 83, 9, 0.12);
   --sri-fail: #c0261b;
   --sri-fail-soft: rgba(192, 38, 27, 0.10);
+
+  /* Tarjeta héroe del dashboard: tinta de la app → marca. Única superficie con color */
+  --hero-from: #1d293d;
+  --hero-to: #005c67;
+  --hero-glow: rgba(52, 211, 153, 0.22);
+  --hero-up: #6ee7b7;
+  --hero-down: #fca5a5;
 }
 
 @theme inline {
+  --color-hero-up: var(--hero-up);
+  --color-hero-down: var(--hero-down);
   --color-ink-1: var(--ink-1);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -112,6 +121,11 @@
     --sri-wait-soft: rgba(251, 191, 36, 0.14);
     --sri-fail: #f87171;
     --sri-fail-soft: rgba(248, 113, 113, 0.14);
+
+    /* Un poco más claro que el fondo para que la tarjeta héroe no se hunda */
+    --hero-from: #1e3a4f;
+    --hero-to: #0b6b74;
+    --hero-glow: rgba(52, 211, 153, 0.16);
   }
 }
 
@@ -207,6 +221,18 @@ body {
   --animate-rise-in: rise-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-gift-rain: gift-rain var(--fall, 5s) linear infinite;
   --animate-sri-shimmer: sri-shimmer 1.8s ease-in-out infinite;
+  /* Dashboard: los bloques entran en orden de lectura (--stagger) y el anillo se llena hasta su valor */
+  --animate-dash-in: dash-in 360ms cubic-bezier(0.16, 1, 0.3, 1) var(--stagger, 0ms) backwards;
+  --animate-ring-fill: ring-fill 800ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
+
+  @keyframes dash-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes ring-fill {
+    from { stroke-dashoffset: var(--ring-from); }
+  }
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -307,5 +333,8 @@ body {
   }
   .animate-sri-shimmer {
     display: none;
+  }
+  .animate-dash-in, .animate-ring-fill {
+    animation: none;
   }
 }

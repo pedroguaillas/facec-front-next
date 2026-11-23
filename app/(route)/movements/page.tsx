@@ -56,7 +56,7 @@ const PageMovements = () => {
 
             <div className="md:mx-8 py-4 mt-4 flex flex-col gap-4">
                 {/* Filtros: mes, cuenta y dirección */}
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 px-4 md:px-0">
                     <div className="flex items-center rounded-lg border border-line-strong bg-surface">
                         <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mes anterior" className="p-2.5 text-ink-3 hover:text-ink-1">
                             <FaChevronLeft className="text-xs" />
