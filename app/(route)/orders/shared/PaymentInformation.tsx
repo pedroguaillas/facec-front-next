@@ -100,7 +100,8 @@ export const PaymentInformation = ({ children }: { children?: ReactNode }) => {
                 </p>
             )}
 
-            {invoice.payment_type === 'CONTADO' && (
+            {/* Caja/banco solo al crear: al editar el backend no lo recibe */}
+            {invoice.payment_type === 'CONTADO' && !params?.id && (
                 <SelectPaymentSource
                     sourceType={invoice.source_type ?? ''}
                     sourceId={invoice.source_id ?? ''}

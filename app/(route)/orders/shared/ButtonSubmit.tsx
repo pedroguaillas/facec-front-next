@@ -75,6 +75,9 @@ export const ButtonSubmit = () => {
                 ...(!payments.some(line => line.payment_type === 'CREDITO') && { due_date: undefined }),
             }),
             ...(hasManyPayments && { without_source: true }),
+            // Al editar, el backend (OrderUpdateRequest) no recibe caja/banco: el cobro se registra
+            // al crear o con "Registrar pago". Exigirlo aquí bloqueaba guardar (ej. ventas duplicadas)
+            ...(params.id && { without_source: true }),
         };
 
         const selectedVoucherType = voucherTypes.find((vt) => vt.id === Number(form.voucher_type_id));
@@ -130,6 +133,8 @@ export const ButtonSubmit = () => {
             if (linesCheck.general) formatted.payments = linesCheck.general;
 
             setFormErrors(formatted);
+            // Siempre avisar: si el campo con error no está a la vista, parecía que "no guardaba"
+            toast(Object.values(formatted).find(Boolean) ?? 'Revisa los datos del formulario', 'error');
 
             // 🔹 Errores dentro del array `products`
             const productErrors: Record<string, Partial<Record<keyof ProductOutput, string>>> = {};

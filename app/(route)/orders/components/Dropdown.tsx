@@ -31,6 +31,7 @@ import { orderPending } from "../helpers/orderPending";
 import { usePlan } from "@/lib/hooks/usePlan";
 import { useRouter } from "next/navigation";
 import { duplicateOrder } from "../services/invoiceServices";
+import { DuplicateOrderModal } from "../shared/DuplicateOrderModal";
 
 type MenuGroup = "primary" | "secondary" | "danger";
 
@@ -100,6 +101,7 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
     const { data: session } = useSession();
     const [pdf, setPdf] = useState<{ route: string; name: string } | null>(null);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+    const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
     const { canEmit } = usePlan();
     const router = useRouter();
     const { toast } = useToast();
@@ -182,7 +184,7 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
                 label: "Duplicar",
                 icon: FaRegCopy,
                 group: "secondary",
-                onClick: duplicate,
+                onClick: () => setIsDuplicateOpen(true), // confirma antes: evita copias por clic accidental
             });
         }
 
@@ -231,6 +233,7 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
     const duplicate = async () => {
         const { data, error, errors } = await duplicateOrder(axiosAuth, order.id);
         if (data?.id) {
+            setIsDuplicateOpen(false);
             toast(`Copia de ${order.atts.serie} creada. Revísala y procésala.`, "success");
             router.push(`/orders/${data.id}`);
             return;
@@ -333,6 +336,9 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
                 )}
             </div>
             {pdf && <PDFViewer pdf={pdf} />}
+            {isDuplicateOpen && (
+                <DuplicateOrderModal order={order} onClose={() => setIsDuplicateOpen(false)} onConfirm={duplicate} />
+            )}
             {isPaymentModalOpen && (
                 <RegisterPaymentModal
                     orderId={order.id}

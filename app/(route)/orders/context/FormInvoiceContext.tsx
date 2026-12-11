@@ -129,6 +129,12 @@ export const FormInvoiceProvider = ({ children, recurring = false }: Props) => {
           const { customers, methodOfPayments, order, order_aditionals, order_items, points, voucherTypes, holidays } = data;
           setHolidays(holidays ?? []);
           setPoints(points);
+          // La venta no guarda point_id: se deduce de su sucursal + el punto de la serie
+          // ("001-010-000000509" → punto 10), igual que EmisionPoint::forOrder en el backend.
+          // Sin esto, al editar con varios puntos se exigía volver a elegirlo.
+          const { serie, branch_id } = order as { serie?: string | null; branch_id?: number };
+          const seriePoint = Number(serie?.split('-')[1]);
+          setSelectPoint(points.find(point => point.branch_id === branch_id && Number(point.point) === seriePoint) ?? null);
           setPayMethods(methodOfPayments);
           setVoucherTypes(voucherTypes ?? []);
           const customer = customers[0];
