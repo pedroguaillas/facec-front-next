@@ -1,4 +1,4 @@
-import { FaEllipsisVertical } from "react-icons/fa6";
+import { FaCloudArrowUp, FaEllipsisVertical, FaRegEnvelope, FaRegFilePdf, FaShareNodes } from "react-icons/fa6";
 import { useReferralGuides } from "../context/ReferralGuidesContext";
 import useAxiosAuth from "@/lib/hooks/useAxiosAuth"; // ⚠️ Verifica que el path sea correcto
 import { ReferralGuideProps } from "@/types";
@@ -70,14 +70,15 @@ export const Dropdown = ({ isOpen, index, referralGuide, only, setIsOpen }: Prop
     // 🔹 Función para obtener las opciones del menú
     const getOptions = () => {
         const options = [
-            { label: "Ver Pdf", onClick: () => setPdf({ route: `referralguides/${referralGuide.id}/pdf`, name: `Guia ${referralGuide.atts.serie}` }) },
-            { label: "Enviar correo", onClick: sendMail },
+            { label: "Ver Pdf", icon: FaRegFilePdf, onClick: () => setPdf({ route: `referralguides/${referralGuide.id}/pdf`, name: `Guia ${referralGuide.atts.serie}` }) },
+            { label: "Enviar correo", icon: FaRegEnvelope, onClick: sendMail },
         ];
 
         // Antes de Enviar correo (más usado). Por soporte del navegador, no por dispositivo
         if (canShareFiles()) {
             options.splice(1, 0, {
                 label: "Compartir",
+                icon: FaShareNodes,
                 onClick: () => sharePdf(`referralguides/${referralGuide.id}/pdf`, axiosAuth, `Guia ${referralGuide.atts.serie}`),
             });
         }
@@ -87,6 +88,7 @@ export const Dropdown = ({ isOpen, index, referralGuide, only, setIsOpen }: Prop
         if (canEmit && renderSwitch[state]) {
             options.splice(1, 0, {
                 label: renderSwitch[state],
+                icon: FaCloudArrowUp,
                 onClick: () => renderProcess[state](parseInt(referralGuide.id), axiosAuth, fetchReferralGuides),
             });
         }
@@ -139,7 +141,7 @@ export const Dropdown = ({ isOpen, index, referralGuide, only, setIsOpen }: Prop
 
             {/* Dropdown Menu */}
             {isOpen && (
-                <div className={`absolute origin-top-right right-9 z-1 w-40 bg-surface border border-line rounded-lg shadow-lg
+                <div className={`absolute origin-top-right right-9 z-1 w-52 bg-surface border border-line rounded-lg shadow-lg
                 ${only ? '-mt-24' : '-mt-4'}`}>
                     <div className="py-1">
                         {getOptions().map((option, indexOption) => (
@@ -149,8 +151,9 @@ export const Dropdown = ({ isOpen, index, referralGuide, only, setIsOpen }: Prop
                                     setIsOpen(index); // Close dropdown after selection
                                     option.onClick();
                                 }}
-                                className="block w-full px-4 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer"
+                                className="flex w-full items-start gap-2.5 px-3 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer"
                             >
+                                <option.icon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 opacity-80" />
                                 {option.label}
                             </button>
                         ))}

@@ -32,3 +32,10 @@ export const registerOrderPayment = async (
     id: number,
     data: object
 ) => handleApiRequest<AccountLedgerEntry>(() => axiosAuth.post(`orders/${id}/payments`, data));
+
+// Duplicar: el backend crea una copia en estado CREADO (nuevo secuencial, fecha de hoy)
+// sin enviarla al SRI; el usuario la revisa y la procesa desde el detalle.
+export const duplicateOrder = async (
+    axiosAuth: AxiosInstance,
+    id: number
+) => handleApiRequest<{ id: number }>(() => axiosAuth.post(`orders/${id}/duplicate`));

@@ -1,4 +1,19 @@
-import { FaEllipsisVertical } from "react-icons/fa6";
+import type { IconType } from "react-icons";
+import {
+    FaBan,
+    FaCircleCheck,
+    FaCloudArrowUp,
+    FaEllipsisVertical,
+    FaFileCode,
+    FaFileInvoice,
+    FaHandHoldingDollar,
+    FaPrint,
+    FaRegEnvelope,
+    FaRegCopy,
+    FaRegFilePdf,
+    FaRepeat,
+    FaShareNodes,
+} from "react-icons/fa6";
 import { downloadXml } from "@/services/downloadXmlServices";
 import { canShareFiles, sharePdf } from "@/services/sharePdfService";
 import { useInvoices } from "../context/InvoicesContext";
@@ -15,6 +30,24 @@ import { RegisterPaymentModal } from "../shared/RegisterPaymentModal";
 import { orderPending } from "../helpers/orderPending";
 import { usePlan } from "@/lib/hooks/usePlan";
 import { useRouter } from "next/navigation";
+import { duplicateOrder } from "../services/invoiceServices";
+
+type MenuGroup = "primary" | "secondary" | "danger";
+
+interface MenuOption {
+    label: string;
+    icon: IconType;
+    onClick: () => void;
+    disabled?: boolean;
+    title?: string;
+    group?: MenuGroup; // por defecto "primary"
+}
+
+const optionTone: Record<MenuGroup, string> = {
+    primary: "text-ink-2 hover:bg-surface-sunken hover:text-ink-1",
+    secondary: "text-ink-3 hover:bg-surface-sunken hover:text-ink-1",
+    danger: "text-sri-fail hover:bg-sri-fail-soft",
+};
 
 interface Props {
     isOpen: boolean;
@@ -79,48 +112,49 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
     const isElectronicVoucher = seriePrefix === ORDER_SERIE_PREFIX.FACTURA || seriePrefix === ORDER_SERIE_PREFIX.NOTA_CREDITO;
     const isProforma = seriePrefix === ORDER_SERIE_PREFIX.PROFORMA;
 
-    // 🔹 Función para obtener las opciones del menú
+    // 🔹 Función para obtener las opciones del menú.
+    // Grupos (separados por una línea): "primary" = uso diario, "secondary" = poco
+    // frecuente, "danger" = destructivo, siempre al final para evitar clics por error.
     const getOptions = () => {
-        const options: { label: string; onClick: () => void; disabled?: boolean; title?: string }[] = [{ label: "Ver Pdf", onClick: showOrderPdf }];
+        const options: MenuOption[] = [{ label: "Ver Pdf", icon: FaRegFilePdf, onClick: showOrderPdf }];
 
-        // Con plan vencido no se procesa/envía al SRI; anular sí se permite
-        const canProcess = canEmit || order.atts.state === "AUTORIZADO";
-        if (isElectronicVoucher && order.atts.state !== "ANULADO" && canProcess) {
+        const state = order.atts.state.replace(" ", "_");
+        const isAuthorized = state === "AUTORIZADO";
+
+        // Procesar/Autorizar según estado (Anular va aparte, en el grupo destructivo).
+        // Con plan vencido no se procesa/envía al SRI.
+        if (isElectronicVoucher && state !== "ANULADO" && !isAuthorized && canEmit) {
             options.push({
-                label: renderSwitch[order.atts.state.replace(" ", "_")],
-                onClick: async () => {
-                    const state = order.atts.state.replace(" ", "_");
-                    const isCancel = state === "AUTORIZADO";
-                    await handleApiCall(
-                        isCancel ? "cancel" : "process",
-                        order.id,
-                        axiosAuth,
-                        fetchInvoices,
-                        isCancel ? "Para anular el comprobante en este sistema, primero debe anularlo en el SRI" : undefined,
-                    );
-                },
+                label: renderSwitch[state],
+                icon: FaCloudArrowUp,
+                onClick: () => handleApiCall("process", order.id, axiosAuth, fetchInvoices),
             });
         }
 
         if (session?.user.permissions.printf) {
-            options.push({ label: "Imprimir", onClick: printfPdf });
+            options.push({ label: "Imprimir", icon: FaPrint, onClick: printfPdf });
         }
         // Antes de Enviar correo: es la opción más usada
         if (canShareFiles()) {
             options.push({
                 label: "Compartir",
+                icon: FaShareNodes,
                 onClick: () =>
                     sharePdf(`orders/${order.id}/pdf`, axiosAuth, order.atts.serie),
             });
         }
 
-        options.push({ label: "Enviar correo", onClick: sendMail });
+        // Sin correo del cliente (ej. Consumidor Final) no hay a quién enviar
+        if (order.customer.email?.trim()) {
+            options.push({ label: "Enviar correo", icon: FaRegEnvelope, onClick: sendMail });
+        }
 
         // Ya convertida: no se vuelve a facturar (evita facturas duplicadas)
         const convertedInvoice = order.atts.converted_invoice;
         if (isProforma && convertedInvoice) {
             options.push({
                 label: "Ya convertida en factura",
+                icon: FaCircleCheck,
                 disabled: true,
                 title: `Factura ${convertedInvoice.serie}`,
                 onClick: () => undefined,
@@ -128,22 +162,36 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
         } else if (isProforma && canEmit) {
             options.push({
                 label: "Convertir en Factura",
+                icon: FaFileInvoice,
                 onClick: () => handleApiCall("convert-to-invoice", order.id, axiosAuth, fetchInvoices, undefined, (message) => toast(message, 'error')),
             });
         }
 
-        // Al final: Registrar pago, Hacer recurrente y Descargar Xml (último)
         // Abonos sobre cartera existente: permitidos con cualquier plan (incluso vencido)
         // Pendiente = total − cobrado − retención
         // Con saldo por cobrar (crédito, o anticipo que no alcanzó); la anulada no se cobra
         if (order.atts.state !== "ANULADO" && orderPending(order) > 0) {
-            options.push({ label: "Registrar pago", onClick: async () => setIsPaymentModalOpen(true) });
+            options.push({ label: "Registrar pago", icon: FaHandHoldingDollar, onClick: async () => setIsPaymentModalOpen(true) });
+        }
+
+        // ── Poco frecuentes ──
+
+        // Copia en estado CREADO para revisar y procesar; N/C no (referencia a otra factura)
+        if (seriePrefix !== ORDER_SERIE_PREFIX.NOTA_CREDITO && canEmit) {
+            options.push({
+                label: "Duplicar",
+                icon: FaRegCopy,
+                group: "secondary",
+                onClick: duplicate,
+            });
         }
 
         // Plantilla que se emite sola cada período, precargada con esta factura
         if (seriePrefix === ORDER_SERIE_PREFIX.FACTURA && canEmit) {
             options.push({
                 label: "Hacer recurrente",
+                icon: FaRepeat,
+                group: "secondary",
                 onClick: async () => router.push(`/recurring-invoices/create?from_order=${order.id}`),
             });
         }
@@ -151,12 +199,43 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
         if (isElectronicVoucher) {
             options.push({
                 label: "Descargar Xml",
+                icon: FaFileCode,
+                group: "secondary",
                 onClick: () =>
                     downloadXml(`orders/${order.id}/xml`, axiosAuth, order.atts.serie),
             });
         }
 
+        // ── Destructivo ── Anular se permite incluso con plan vencido
+        if (isElectronicVoucher && isAuthorized) {
+            options.push({
+                label: "Anular",
+                icon: FaBan,
+                group: "danger",
+                onClick: async () => {
+                    if (!confirm(`¿Anular ${order.atts.serie}? Primero debe estar anulado en el SRI.`)) return;
+                    await handleApiCall(
+                        "cancel",
+                        order.id,
+                        axiosAuth,
+                        fetchInvoices,
+                        "Para anular el comprobante en este sistema, primero debe anularlo en el SRI",
+                    );
+                },
+            });
+        }
+
         return options;
+    };
+
+    const duplicate = async () => {
+        const { data, error, errors } = await duplicateOrder(axiosAuth, order.id);
+        if (data?.id) {
+            toast(`Copia de ${order.atts.serie} creada. Revísala y procésala.`, "success");
+            router.push(`/orders/${data.id}`);
+            return;
+        }
+        toast(error ?? Object.values(errors ?? {})[0] ?? "No se pudo duplicar", "error");
     };
 
     const showOrderPdf = async () => {
@@ -220,26 +299,35 @@ export const Dropdown = ({ isOpen, index, order, only, setIsOpen }: Props) => {
                 {/* Dropdown Menu */}
                 {isOpen && (
                     <div
-                        className={`absolute origin-top-right right-9 z-1 w-40 bg-surface border border-line rounded-lg shadow-lg
+                        className={`absolute origin-top-right right-9 z-1 w-52 bg-surface border border-line rounded-lg shadow-lg
                 ${only ? "-mt-20" : "-mt-4"}`}
                     >
                         <div className="py-1">
-                            {getOptions().map((option, indexOption) => (
-                                <button
-                                    key={indexOption}
-                                    type="button"
-                                    disabled={option.disabled}
-                                    title={option.title}
-                                    onClick={() => {
-                                        setIsOpen(index); // Close dropdown after selection
-                                        option.onClick();
-                                    }}
-                                    className="block w-full px-4 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer disabled:cursor-not-allowed disabled:text-ink-4 disabled:hover:bg-transparent"
-                                >
-                                    {option.label}
-                                    {option.disabled && option.title && <span className="block text-xs text-ink-3 tabular-nums break-all">{option.title}</span>}
-                                </button>
-                            ))}
+                            {getOptions().map((option, indexOption, all) => {
+                                const group = option.group ?? "primary";
+                                const prevGroup = indexOption > 0 ? all[indexOption - 1].group ?? "primary" : group;
+                                return (
+                                    <div key={indexOption}>
+                                        {group !== prevGroup && <div role="separator" className="my-1 border-t border-line" />}
+                                        <button
+                                            type="button"
+                                            disabled={option.disabled}
+                                            title={option.title}
+                                            onClick={() => {
+                                                setIsOpen(index); // Close dropdown after selection
+                                                option.onClick();
+                                            }}
+                                            className={`flex w-full items-start gap-2.5 px-3 py-2 text-sm text-left cursor-pointer disabled:cursor-not-allowed disabled:text-ink-4 disabled:hover:bg-transparent ${optionTone[group]}`}
+                                        >
+                                            <option.icon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+                                            <span className="min-w-0">
+                                                {option.label}
+                                                {option.disabled && option.title && <span className="block text-xs text-ink-3 tabular-nums break-all">{option.title}</span>}
+                                            </span>
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 )}

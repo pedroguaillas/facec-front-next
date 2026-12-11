@@ -1,4 +1,5 @@
-import { FaEllipsisVertical } from "react-icons/fa6";
+import type { IconType } from "react-icons";
+import { FaBan, FaCloudArrowUp, FaEllipsisVertical, FaFileCode, FaHandHoldingDollar, FaRegEnvelope, FaRegFilePdf, FaShareNodes } from "react-icons/fa6";
 import useAxiosAuth from "@/lib/hooks/useAxiosAuth";
 import { useEffect, useRef, useState } from "react";
 import { useShops } from "../context/ShopsContext";
@@ -53,6 +54,16 @@ const handleApiCall = async (
     }
 };
 
+// En estos estados la acción es Anular: va al final del grupo, en rojo y con confirmación
+const isCancelState = (state: string) => state === "AUTORIZADO" || state === "PENDIENTE_DE_ANULAR";
+
+interface MenuOption {
+    label: string;
+    icon: IconType;
+    onClick: () => void;
+    danger?: boolean;
+}
+
 // 🔹 Acción de proceso/anulación según estado
 const processAction = (
     basePath: string,
@@ -61,7 +72,8 @@ const processAction = (
     axiosAuth: AxiosInstance,
     fetchInvoices: () => void,
 ): Promise<void> => {
-    if (state === "AUTORIZADO" || state === "PENDIENTE_DE_ANULAR") {
+    if (isCancelState(state)) {
+        if (!confirm("¿Anular el comprobante? Primero debe estar anulado en el SRI.")) return Promise.resolve();
         return handleApiCall(
             `${basePath}/${id}/cancel`,
             axiosAuth,
@@ -93,15 +105,17 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
 
     // 🔹 Función para obtener las opciones del menú
     const getOptions = () => {
-        const options = [
+        const options: MenuOption[] = [
             {
                 label: "Ver Pdf",
+                icon: FaRegFilePdf,
                 onClick: () =>
                     setPdf({ route: `retentions/${shop.id}/pdf`, name: `Retención ${shop.atts.serie_retencion}` }),
             },
-            { label: "Enviar correo", onClick: sendMail },
+            { label: "Enviar correo", icon: FaRegEnvelope, onClick: sendMail },
             {
                 label: "Descargar Xml",
+                icon: FaFileCode,
                 onClick: () =>
                     downloadXml(`retentions/${shop.id}/xml`, axiosAuth, `Retención ${shop.atts.serie_retencion}`),
             },
@@ -111,16 +125,21 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
         if (canShareFiles()) {
             options.splice(1, 0, {
                 label: "Compartir",
+                icon: FaShareNodes,
                 onClick: () => sharePdf(`retentions/${shop.id}/pdf`, axiosAuth, `Retención ${shop.atts.serie_retencion}`),
             });
         }
 
         if (shop.atts.state_retencion && shop.atts.state_retencion !== "ANULADO" && canProcess(shop.atts.state_retencion.replace(/ /g, "_"))) {
             const state = shop.atts.state_retencion.replace(/ /g, "_");
-            options.splice(1, 0, {
+            const action: MenuOption = {
                 label: renderSwitch[state],
+                icon: isCancelState(state) ? FaBan : FaCloudArrowUp,
+                danger: isCancelState(state),
                 onClick: () => processAction("retentions", state, shop.id, axiosAuth, fetchShops),
-            });
+            };
+            if (action.danger) options.push(action);
+            else options.splice(1, 0, action);
         }
 
         return options;
@@ -128,30 +147,39 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
 
     // 🔹 Función para obtener las opciones del menú liquidaciones en compra
     const getLCOptions = () => {
-        const options = [
+        const options: MenuOption[] = [
             {
                 label: "Ver Pdf",
+                icon: FaRegFilePdf,
                 onClick: () =>
                     setPdf({ route: `shops/${shop.id}/pdf`, name: `Liquidación en compra ${shop.atts.serie}` }),
             },
             {
                 label: "Descargar Xml",
+                icon: FaFileCode,
                 onClick: () => downloadXml(`shops/${shop.id}/download`, axiosAuth, `LC ${shop.atts.serie}`),
             },
         ];
 
-        if (shop.atts.state && shop.atts.state !== "ANULADO" && canProcess(shop.atts.state.replace(" ", "_"))) {
-            options.splice(1, 0, {
-                label: renderSwitch[shop.atts.state.replace(" ", "_")],
-                onClick: () => processAction("shops", shop.atts.state.replace(" ", "_"), shop.id, axiosAuth, fetchShops),
-            });
-        }
-
         if (canShareFiles()) {
             options.splice(options.length - 1, 0, {
                 label: "Compartir",
+                icon: FaShareNodes,
                 onClick: () => sharePdf(`shops/${shop.id}/pdf`, axiosAuth, `Liquidación en compra ${shop.atts.serie}`),
             });
+        }
+
+        // Procesar va 2.º; Anular al final. Se agrega después de Compartir para no desplazar índices.
+        const lcState = shop.atts.state?.replace(" ", "_");
+        if (lcState && shop.atts.state !== "ANULADO" && canProcess(lcState)) {
+            const action: MenuOption = {
+                label: renderSwitch[lcState],
+                icon: isCancelState(lcState) ? FaBan : FaCloudArrowUp,
+                danger: isCancelState(lcState),
+                onClick: () => processAction("shops", lcState, shop.id, axiosAuth, fetchShops),
+            };
+            if (action.danger) options.push(action);
+            else options.splice(1, 0, action);
         }
 
         return options;
@@ -206,7 +234,7 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
             {/* Dropdown Menu */}
             {isOpen && (
                 <div
-                    className={`absolute origin-top-right right-9 z-1 w-40 bg-surface border border-line rounded-lg shadow-lg
+                    className={`absolute origin-top-right right-9 z-1 w-52 bg-surface border border-line rounded-lg shadow-lg
                 ${only ? "-mt-24" : "-mt-4"}`}
                 >
                     <div className="py-1">
@@ -217,8 +245,9 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
                                         setIsOpen(index); // Close dropdown after selection
                                         setIsPaymentModalOpen(true);
                                     }}
-                                    className="block w-full px-4 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer"
+                                    className="flex w-full items-start gap-2.5 px-3 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer"
                                 >
+                                    <FaHandHoldingDollar aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 opacity-80" />
                                     Registrar pago
                                 </button>
                                 <div className="my-1 border-t border-[var(--border)]" />
@@ -226,18 +255,22 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
                         )}
                         {shop.atts.state_retencion && (
                             <>
-                                <span className="py-1">Retención</span>
+                                <span className="block px-3 pt-1.5 pb-1 text-xs font-medium text-ink-3">Retención</span>
                                 {getOptions().map((option, indexOption) => (
-                                    <button
-                                        key={indexOption}
-                                        onClick={() => {
-                                            setIsOpen(index); // Close dropdown after selection
-                                            option.onClick();
-                                        }}
-                                        className="block w-full px-4 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer"
-                                    >
-                                        {option.label}
-                                    </button>
+                                    <div key={indexOption}>
+                                        {option.danger && <div role="separator" className="my-1 border-t border-line" />}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setIsOpen(index); // Close dropdown after selection
+                                                option.onClick();
+                                            }}
+                                            className={`flex w-full items-start gap-2.5 px-3 py-2 text-sm text-left cursor-pointer ${option.danger ? "text-sri-fail hover:bg-sri-fail-soft" : "text-ink-2 hover:bg-surface-sunken hover:text-ink-1"}`}
+                                        >
+                                            <option.icon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+                                            {option.label}
+                                        </button>
+                                    </div>
                                 ))}
                             </>
                         )}
@@ -246,18 +279,22 @@ export const Dropdown = ({ isOpen, index, shop, only, setIsOpen }: Props) => {
                         )}
                         {isLiquidacion && (
                             <>
-                                <span className="p-1 font-bold">Liquidación en compra</span>
+                                <span className="block px-3 pt-1.5 pb-1 text-xs font-medium text-ink-3">Liquidación en compra</span>
                                 {getLCOptions().map((option, indexOption) => (
-                                    <button
-                                        key={indexOption}
-                                        onClick={() => {
-                                            setIsOpen(index); // Close dropdown after selection
-                                            option.onClick();
-                                        }}
-                                        className="block w-full px-4 py-2 text-sm text-ink-2 hover:bg-surface-sunken hover:text-ink-1 text-left cursor-pointer"
-                                    >
-                                        {option.label}
-                                    </button>
+                                    <div key={indexOption}>
+                                        {option.danger && <div role="separator" className="my-1 border-t border-line" />}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setIsOpen(index); // Close dropdown after selection
+                                                option.onClick();
+                                            }}
+                                            className={`flex w-full items-start gap-2.5 px-3 py-2 text-sm text-left cursor-pointer ${option.danger ? "text-sri-fail hover:bg-sri-fail-soft" : "text-ink-2 hover:bg-surface-sunken hover:text-ink-1"}`}
+                                        >
+                                            <option.icon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+                                            {option.label}
+                                        </button>
+                                    </div>
                                 ))}
                             </>
                         )}
